@@ -1,0 +1,1210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Rub the Magic Lamp, solve three riddles, and unlock a free hour with Geni AI."
+    />
+    <title>Geni AI · The Magic Lamp</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+The riddle answers in the app are defined in frontend/src/pages/Home.tsx:
+const RIDDLES = [
+  {
+    question:
+      "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?",
+    answers: ["echo", "an echo"],
+  },
+  {
+    question: "The more you take, the more you leave behind. What are they?",
+    answers: ["footsteps", "footstep", "steps", "footprints"],
+  },
+  {
+    question: "What has hands but cannot clap?",
+    answers: ["clock", "a clock", "watch", "a watch"],
+  },
+];
+The complete app also requires Home.tsx, index.css, and the FastAPI /api/chat endpoint for live AI responses.
+
+Publish
+
+preview
+Preview
+Dec 12 at 02:44 PM
+
+
+
+
+give the full code in one file
+Dec 12 at 02:45 PM
+
+Save this as index.html. It uses the existing /api/chat backend endpoint for AI responses and keeps chat history only in browser memory.
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="Rub the Magic Lamp, solve three riddles, and unlock Geni AI.">
+  <title>Geni AI · The Magic Lamp</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+    }
+
+    body {
+      overflow-x: hidden;
+      color: #fdf6e3;
+      font-family: system-ui, sans-serif;
+      background:
+        radial-gradient(circle at 50% 75%, #4a2a78 0%, #1a1140 45%, #070518 100%)
+        fixed;
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .stars i {
+      position: absolute;
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: white;
+      opacity: .7;
+      animation: twinkle 3s infinite;
+    }
+
+    .screen {
+      position: relative;
+      z-index: 1;
+      width: min(100% - 32px, 560px);
+      min-height: calc(100vh - 32px);
+      margin: 16px auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 1px solid #ffd36b33;
+      border-radius: 30px;
+      background: #0d0922bb;
+      box-shadow:
+        0 18px 65px #070518cc,
+        inset 0 1px #ffffff0d;
+      backdrop-filter: blur(20px);
+      animation: pageIn .7s ease-out;
+    }
+
+    #lamp-screen {
+      justify-content: center;
+      gap: 12px;
+      text-align: center;
+    }
+
+    #riddle-screen {
+      gap: 14px;
+    }
+
+    #chat-screen {
+      height: calc(100vh - 32px);
+      min-height: 500px;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0;
+      color: #ffd36b;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.3rem, 8vw, 3.4rem);
+      line-height: 1;
+      text-shadow: 0 0 18px #ffb02e88;
+    }
+
+    .subtitle {
+      margin: 8px 0 18px;
+      color: #cbbcf2;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #ffd36bcc;
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+    }
+
+    .lamp-wrap {
+      width: min(90%, 380px);
+      margin: 20px 0 8px;
+      filter: drop-shadow(0 0 calc(8px + var(--glow, 0) * 36px) #ffc04d);
+      animation: float 3s ease-in-out infinite;
+    }
+
+    #lamp {
+      width: 100%;
+      height: auto;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      outline: none;
+    }
+
+    #lamp:focus-visible {
+      filter: drop-shadow(0 0 22px #ffc04d);
+    }
+
+    .rub-text {
+      margin: 4px 0;
+      font-size: 1rem;
+      font-weight: 700;
+    }
+
+    .progress {
+      width: 220px;
+      height: 9px;
+      padding: 1px;
+      overflow: hidden;
+      border: 1px solid #ffd36b55;
+      border-radius: 99px;
+      background: #ffffff1e;
+    }
+
+    #progress-fill {
+      height: 100%;
+      width: 0;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ffd978, #e79a1f);
+      transition: width .15s ease;
+    }
+
+    .hint {
+      margin: 4px 0;
+      color: #cbbcf2aa;
+      font-size: .78rem;
+    }
+
+    .riddle-top,
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .counter,
+    .timer {
+      color: #ffd36b;
+      font-size: .8rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #genie {
+      width: auto;
+      height: min(38vh, 300px);
+      animation: rise 1.1s cubic-bezier(.2, .9, .3, 1.2);
+    }
+
+    #genie-body {
+      transform-origin: center;
+      animation: float 3.4s ease-in-out infinite;
+    }
+
+    .arm-left {
+      transform-origin: 105px 185px;
+      animation: wave-left 3s ease-in-out infinite;
+    }
+
+    .arm-right {
+      transform-origin: 195px 185px;
+      animation: wave-right 2.2s ease-in-out infinite;
+    }
+
+    .lid {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: blink 4s infinite;
+    }
+
+    .talking #mouth {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: talk .25s infinite;
+    }
+
+    #speech {
+      width: 100%;
+      min-height: 112px;
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #ffd36b66;
+      border-radius: 20px;
+      color: #2a1a52;
+      background: #fdf6e3;
+      text-align: center;
+      font-size: 1.05rem;
+      font-weight: 650;
+      line-height: 1.45;
+      box-shadow: 0 0 24px #ffc04d55;
+    }
+
+    #riddle-info {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      color: #ffd36b;
+      font-size: .8rem;
+      font-weight: 700;
+    }
+
+    form {
+      display: flex;
+      gap: 9px;
+      width: 100%;
+    }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      height: 48px;
+      padding: 0 18px;
+      border: 1px solid #ffd36b77;
+      border-radius: 99px;
+      outline: none;
+      color: white;
+      background: #ffffff12;
+    }
+
+    input::placeholder {
+      color: #fdf6e388;
+    }
+
+    input:focus {
+      border-color: #ffd36b;
+      box-shadow: 0 0 0 3px #ffd36b22;
+    }
+
+    button {
+      border: 0;
+      border-radius: 99px;
+      padding: 0 22px;
+      color: #2b1600;
+      background: linear-gradient(#ffd978, #e79a1f);
+      font-weight: 800;
+      box-shadow: 0 8px 20px #ffd36b2b;
+      transition: transform .18s ease, filter .18s ease;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    button:active {
+      transform: scale(.96);
+    }
+
+    .accept {
+      height: 48px;
+    }
+
+    .reset {
+      padding: 6px 8px;
+      color: #cbbcf2;
+      background: transparent;
+      font-size: .8rem;
+      font-weight: 400;
+      text-decoration: underline;
+      box-shadow: none;
+    }
+
+    .reset:hover {
+      color: #ffd36b;
+    }
+
+    .chat-header {
+      padding-bottom: 14px;
+      border-bottom: 1px solid #ffd36b4d;
+    }
+
+    .chat-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .chat-title h1 {
+      font-size: clamp(1.8rem, 6vw, 2.4rem);
+    }
+
+    .orb {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #ffd36b88;
+      border-radius: 50%;
+      color: #ffd36b;
+      background: #1a1140;
+      box-shadow: 0 0 16px #4fd8c455;
+    }
+
+    .status {
+      margin: 4px 0 0;
+      color: #ffd36baa;
+      font-size: .7rem;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin-right: 5px;
+      border-radius: 50%;
+      background: #4fd8c4;
+      box-shadow: 0 0 8px #4fd8c4;
+    }
+
+    #chat-log {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 2px;
+      scrollbar-color: #ffd36b55 transparent;
+    }
+
+    .message {
+      max-width: 85%;
+      margin: 0 0 12px;
+      padding: 12px 15px;
+      border: 1px solid transparent;
+      border-radius: 18px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+      animation: pageIn .3s ease-out;
+    }
+
+    .message.user {
+      margin-left: auto;
+      border-top-right-radius: 4px;
+      border-color: #c4a8ff33;
+      background: linear-gradient(135deg, #7b52d6, #5a34ac);
+    }
+
+    .message.genie {
+      margin-right: auto;
+      border-top-left-radius: 4px;
+      border-color: #4fd8c433;
+      background: #ffffff18;
+    }
+
+    .chat-form {
+      padding-top: 12px;
+      border-top: 1px solid #ffd36b26;
+    }
+
+    .send {
+      width: 48px;
+      height: 48px;
+      padding: 0;
+      font-size: 1.1rem;
+    }
+
+    .chat-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .chat-note {
+      color: #ffd36baa;
+      font-size: .68rem;
+    }
+
+    .thinking span {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      margin: 0 2px;
+      border-radius: 50%;
+      background: #4fd8c4;
+      animation: twinkle 1s infinite;
+    }
+
+    .thinking span:nth-child(2) {
+      animation-delay: .2s;
+    }
+
+    .thinking span:nth-child(3) {
+      animation-delay: .4s;
+    }
+
+    @keyframes pageIn {
+      from {
+        opacity: 0;
+        transform: scale(.97) translateY(8px);
+      }
+    }
+
+    @keyframes twinkle {
+      50% {
+        opacity: .15;
+        transform: scale(.7);
+      }
+    }
+
+    @keyframes float {
+      50% {
+        transform: translateY(-10px);
+      }
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(35%) scale(.15);
+      }
+    }
+
+    @keyframes wave-left {
+      50% {
+        transform: rotate(14deg);
+      }
+    }
+
+    @keyframes wave-right {
+      50% {
+        transform: rotate(-22deg);
+      }
+    }
+
+    @keyframes blink {
+      0%, 92%, 100% {
+        transform: scaleY(1);
+      }
+
+      95% {
+        transform: scaleY(.08);
+      }
+    }
+
+    @keyframes talk {
+      50% {
+        transform: scaleY(.25);
+      }
+    }
+
+    @media (max-width: 520px) {
+      .screen {
+        width: calc(100% - 20px);
+        min-height: calc(100vh - 20px);
+        margin: 10px auto;
+        padding: 20px 16px;
+        border-radius: 24px;
+      }
+
+      #chat-screen {
+        height: calc(100vh - 20px);
+      }
+
+      .message {
+        max-width: 90%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="stars" id="stars"></div>
+
+  <!-- Lamp stage -->
+  <section class="screen" id="lamp-screen">
+    <div class="eyebrow">✦ ENCHANTED ENTRY</div>
+    <h1>The Magic Lamp</h1>
+    <p class="subtitle">A free hour of wishes is hidden inside.</p>
+
+    <div class="lamp-wrap">
+      <svg
+        id="lamp"
+        viewBox="0 0 320 200"
+        role="button"
+        tabindex="0"
+        aria-label="Magic lamp. Swipe to rub it, or press Enter."
+      >
+        <defs>
+          <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff0a8"/>
+            <stop offset=".45" stop-color="#f0ad2b"/>
+            <stop offset="1" stop-color="#8a4f0a"/>
+          </linearGradient>
+        </defs>
+
+        <g fill="url(#gold)">
+          <path d="M84 118C60 112 44 88 12 76C20 66 36 66 46 74C66 92 84 88 104 86Z"/>
+          <path d="M232 96C292 62 308 150 224 146L228 132C280 134 274 92 238 114Z"/>
+          <path d="M76 114C80 72 236 72 244 114C236 158 84 158 76 114Z"/>
+          <path d="M128 85Q160 40 192 85Z"/>
+          <circle cx="160" cy="54" r="10"/>
+          <path d="M128 148L192 148L212 176L108 176Z"/>
+        </g>
+
+        <path d="M92 110Q160 136 228 110"
+              fill="none"
+              stroke="#7a3f08"
+              stroke-width="4"/>
+
+        <circle cx="160" cy="121" r="9" fill="#d9366f"/>
+      </svg>
+    </div>
+
+    <p class="rub-text">Swipe the lamp to wake the genie</p>
+
+    <div
+      class="progress"
+      role="progressbar"
+      aria-label="Lamp awakening progress"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+    >
+      <div id="progress-fill"></div>
+    </div>
+
+    <p class="hint">Or focus the lamp and press Enter</p>
+  </section>
+
+  <!-- Riddle stage -->
+  <section class="screen" id="riddle-screen" hidden>
+    <div class="riddle-top">
+      <div class="eyebrow">✦ THE TRIAL</div>
+      <span class="counter" id="riddle-counter">1 / 3</span>
+    </div>
+
+    <svg id="genie" viewBox="0 0 300 380" aria-label="Geni, the genie">
+      <defs>
+        <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4fd8c4"/>
+          <stop offset="1" stop-color="#137d86"/>
+        </linearGradient>
+      </defs>
+
+      <g id="genie-body">
+        <path d="M110 250Q150 275 190 250C215 310 120 320 160 345C180 362 150 375 138 378C160 350 70 345 110 250Z"
+              fill="url(#skin)"
+              opacity=".85"/>
+
+        <g class="arm-left">
+          <path d="M108 182Q55 205 52 150"
+                fill="none"
+                stroke="#2fb3ab"
+                stroke-width="22"
+                stroke-linecap="round"/>
+          <circle cx="52" cy="142" r="15" fill="#4fd8c4"/>
+          <path d="M42 136L32 118M50 130L47 108M59 131L63 111M65 140L77 127"
+                fill="none"
+                stroke="#4fd8c4"
+                stroke-width="8"
+                stroke-linecap="round"/>
+          <path d="M42 163L66 160"
+                stroke="#ffd36b"
+                stroke-width="12"/>
+        </g>
+
+        <g class="arm-right">
+          <path d="M192 182Q245 205 248 150"
+                fill="none"
+                stroke="#2fb3ab"
+                stroke-width="22"
+                stroke-linecap="round"/>
+          <circle cx="248" cy="142" r="15" fill="#4fd8c4"/>
+          <path d="M258 136L268 118M250 130L253 108M241 131L237 111M235 140L223 127"
+                fill="none"
+                stroke="#4fd8c4"
+                stroke-width="8"
+                stroke-linecap="round"/>
+          <path d="M234 160L258 163"
+                stroke="#ffd36b"
+                stroke-width="12"/>
+        </g>
+
+        <path d="M100 170Q150 150 200 170Q196 232 186 256Q150 272 114 256Q104 232 100 170Z"
+              fill="url(#skin)"/>
+
+        <path d="M100 170L135 164L124 255L114 256Q104 232 100 170ZM200 170L165 164L176 255L186 256Q196 232 200 170Z"
+              fill="#6b2fa8"/>
+
+        <path d="M112 244Q150 262 188 244L186 260Q150 276 114 260Z"
+              fill="#ffd36b"/>
+
+        <circle cx="150" cy="105" r="54" fill="url(#skin)"/>
+
+        <path d="M92 90C80 20 135 36 150 10C165 36 220 20 208 90C185 58 115 58 92 90Z"
+              fill="#8b3fc4"/>
+
+        <circle cx="150" cy="60" r="10" fill="#ffd36b"/>
+        <circle cx="94" cy="124" r="8" fill="none" stroke="#ffd36b" stroke-width="4"/>
+        <circle cx="206" cy="124" r="8" fill="none" stroke="#ffd36b" stroke-width="4"/>
+
+        <g class="lid">
+          <ellipse cx="129" cy="102" rx="13" ry="15" fill="#fff"/>
+          <circle cx="129" cy="103" r="6" fill="#1a1140"/>
+        </g>
+
+        <g class="lid">
+          <ellipse cx="171" cy="102" rx="13" ry="15" fill="#fff"/>
+          <circle cx="171" cy="103" r="6" fill="#1a1140"/>
+        </g>
+
+        <path d="M114 82Q129 72 142 83M158 83Q171 72 186 82"
+              fill="none"
+              stroke="#2b1650"
+              stroke-width="5"
+              stroke-linecap="round"/>
+
+        <path
+          id="mouth"
+          d="M126 128Q150 136 174 128Q165 154 150 154Q135 154 126 128Z"
+          fill="#5a1238"
+        />
+      </g>
+    </svg>
+
+    <div id="speech" aria-live="polite"></div>
+
+    <div id="riddle-info">
+      <span id="chances">Chances: ♥♥♥</span>
+      <span id="riddle-number">Riddle 1 of 3</span>
+    </div>
+
+    <form id="riddle-form" hidden>
+      <input
+        id="answer"
+        autocomplete="off"
+        placeholder="Your answer"
+        aria-label="Your answer"
+      >
+      <button type="submit">Answer</button>
+    </form>
+
+    <button class="accept" id="accept-button">
+      I accept the challenge
+    </button>
+
+    <button class="reset" id="riddle-reset">
+      ↻ New game
+    </button>
+  </section>
+
+  <!-- Chat stage -->
+  <section class="screen" id="chat-screen" hidden>
+    <header class="chat-header">
+      <div class="chat-title">
+        <div class="orb">✦</div>
+        <div>
+          <h1>Geni AI</h1>
+          <p class="status">
+            <span class="status-dot"></span>
+            Free spell channel
+          </p>
+        </div>
+      </div>
+
+      <div class="timer" id="timer">⏳ 60:00</div>
+    </header>
+
+    <div id="chat-log" aria-live="polite"></div>
+
+    <form id="chat-form">
+      <input
+        id="message"
+        autocomplete="off"
+        placeholder="Ask your wish..."
+        aria-label="Ask your wish"
+      >
+      <button class="send" id="send-button" type="submit">➤</button>
+    </form>
+
+    <div class="chat-footer">
+      <span class="chat-note">✦ Chat history stays in this browser session</span>
+      <button class="reset" id="chat-reset">↻ New game</button>
+    </div>
+  </section>
+
+  <script>
+    const TOTAL_CHANCES = 3;
+    const TOTAL_RIDDLES = 3;
+    const CHAT_TIME = 60 * 60 * 1000;
+
+    const riddles = [
+      {
+        question:
+          "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?",
+        answers: ["echo", "an echo"]
+      },
+      {
+        question:
+          "The more you take, the more you leave behind. What are they?",
+        answers: ["footsteps", "footstep", "steps", "footprints"]
+      },
+      {
+        question:
+          "What has hands but cannot clap?",
+        answers: ["clock", "a clock", "watch", "a watch"]
+      }
+    ];
+
+    let stage = "lamp";
+    let progress = 0;
+    let rubbedDistance = 0;
+    let lastX = null;
+
+    let chances = TOTAL_CHANCES;
+    let riddleIndex = 0;
+    let challengeAccepted = false;
+
+    let expiresAt = null;
+    let timerInterval = null;
+    let typingInterval = null;
+
+    let messages = [];
+    let sessionId = crypto.randomUUID();
+
+    const $ = (id) => document.getElementById(id);
+
+    const lampScreen = $("lamp-screen");
+    const riddleScreen = $("riddle-screen");
+    const chatScreen = $("chat-screen");
+    const lamp = $("lamp");
+    const progressFill = $("progress-fill");
+    const speech = $("speech");
+    const answerInput = $("answer");
+    const riddleForm = $("riddle-form");
+    const acceptButton = $("accept-button");
+    const chatLog = $("chat-log");
+    const messageInput = $("message");
+    const sendButton = $("send-button");
+
+    function showStage(nextStage) {
+      stage = nextStage;
+      lampScreen.hidden = stage !== "lamp";
+      riddleScreen.hidden = stage !== "riddle";
+      chatScreen.hidden = stage !== "chat";
+    }
+
+    function speak(text) {
+      clearInterval(typingInterval);
+
+      speech.textContent = "";
+      $("genie").classList.add("talking");
+
+      let index = 0;
+
+      typingInterval = setInterval(() => {
+        speech.textContent = text.slice(0, ++index);
+
+        if (index >= text.length) {
+          clearInterval(typingInterval);
+          $("genie").classList.remove("talking");
+        }
+      }, 24);
+    }
+
+    function cleanAnswer(value) {
+      return value
+        .toLowerCase()
+        .replace(/[^a-z ]/g, "")
+        .replace(/^(the answer is|i think|it is|its|a|an|the) +/g, "")
+        .replace(/ /g, "")
+        .replace(/s$/, "");
+    }
+
+    function updateRiddleInfo() {
+      $("chances").textContent =
+        "Chances: " +
+        "♥".repeat(Math.max(0, chances)) +
+        "♡".repeat(Math.max(0, TOTAL_CHANCES - chances));
+
+      $("riddle-number").textContent =
+        `Riddle ${riddleIndex + 1} of ${TOTAL_RIDDLES}`;
+
+      $("riddle-counter").textContent =
+        `${riddleIndex + 1} / ${TOTAL_RIDDLES}`;
+    }
+
+    function startRiddleStage() {
+      if (stage !== "lamp") return;
+
+      progress = 1;
+      progressFill.style.width = "100%";
+
+      showStage("riddle");
+      challengeAccepted = false;
+      riddleForm.hidden = true;
+      acceptButton.hidden = false;
+
+      updateRiddleInfo();
+
+      speak(
+        "The lamp stirs... Three riddles stand between you and your hour of wishes."
+      );
+    }
+
+    function acceptChallenge() {
+      challengeAccepted = true;
+      acceptButton.hidden = true;
+      riddleForm.hidden = false;
+      answerInput.focus();
+
+      updateRiddleInfo();
+      speak(riddles[0].question);
+    }
+
+    function submitRiddle(event) {
+      event.preventDefault();
+
+      if (!challengeAccepted) return;
+
+      const guess = cleanAnswer(answerInput.value);
+
+      if (!guess) return;
+
+      answerInput.value = "";
+
+      const correct = riddles[riddleIndex].answers.some(
+        (answer) => cleanAnswer(answer) === guess
+      );
+
+      if (correct) {
+        if (riddleIndex === TOTAL_RIDDLES - 1) {
+          riddleForm.hidden = true;
+          expiresAt = Date.now() + CHAT_TIME;
+
+          speak("Magnificent! The lamp is yours. Opening your AI wishes...");
+
+          setTimeout(openChat, 850);
+          return;
+        }
+
+        riddleIndex++;
+        updateRiddleInfo();
+
+        speak(
+          `Correct! Riddle ${riddleIndex + 1} of ${TOTAL_RIDDLES}: ${riddles[riddleIndex].question}`
+        );
+
+        return;
+      }
+
+      chances--;
+      updateRiddleInfo();
+
+      if (chances <= 0) {
+        riddleForm.hidden = true;
+        acceptButton.hidden = true;
+        speak(
+          "The lamp is sealed for now. Start a new game to try again."
+        );
+        return;
+      }
+
+      speak(
+        `Not quite, honored seeker. You have ${chances} chance${chances === 1 ? "" : "s"} left. Try again.`
+      );
+    }
+
+    function formatTime(seconds) {
+      const minutes = Math.floor(seconds / 60);
+      const remaining = String(seconds % 60).padStart(2, "0");
+      return `${minutes}:${remaining}`;
+    }
+
+    function updateTimer() {
+      if (!expiresAt) return;
+
+      const seconds = Math.max(
+        0,
+        Math.ceil((expiresAt - Date.now()) / 1000)
+      );
+
+      $("timer").textContent = `⏳ ${formatTime(seconds)}`;
+
+      if (seconds <= 0) {
+        clearInterval(timerInterval);
+        messageInput.disabled = true;
+        sendButton.disabled = true;
+        addMessage(
+          "Your hour has ended. Start a new game to awaken the lamp.",
+          "genie"
+        );
+      }
+    }
+
+    function addMessage(text, role) {
+      const element = document.createElement("div");
+      element.className = `message ${role}`;
+      element.textContent = text;
+      chatLog.appendChild(element);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return element;
+    }
+
+    function addThinkingMessage() {
+      const element = document.createElement("div");
+      element.className = "message genie";
+      element.innerHTML =
+        '<span class="thinking"><span></span><span></span><span></span></span>';
+      chatLog.appendChild(element);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      return element;
+    }
+
+    function openChat() {
+      showStage("chat");
+
+      chatLog.innerHTML = "";
+      messages = [];
+
+      addMessage(
+        "You crossed all my riddles! For one hour, ask me anything.",
+        "genie"
+      );
+
+      timerInterval = setInterval(updateTimer, 1000);
+      updateTimer();
+      messageInput.focus();
+    }
+
+    async function sendMessage(event) {
+      event.preventDefault();
+
+      const text = messageInput.value.trim();
+
+      if (!text || sendButton.disabled) return;
+
+      const secondsLeft = Math.max(
+        0,
+        Math.ceil((expiresAt - Date.now()) / 1000)
+      );
+
+      if (secondsLeft <= 0) {
+        updateTimer();
+        return;
+      }
+
+      addMessage(text, "user");
+
+      const thinking = addThinkingMessage();
+
+      messageInput.value = "";
+      sendButton.disabled = true;
+      messageInput.disabled = true;
+
+      const previousMessages = [...messages];
+
+      messages.push({
+        role: "user",
+        content: text
+      });
+
+      let assistantText = "";
+
+      try {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream"
+          },
+          body: JSON.stringify({
+            message: text,
+            messages: previousMessages,
+            session_id: sessionId
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error("AI request failed");
+        }
+
+        if (!response.body) {
+          throw new Error("AI stream unavailable");
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+
+          buffer += decoder.decode(
+            value || new Uint8Array(),
+            { stream: !done }
+          );
+
+          const events = buffer.split("\n\n");
+          buffer = events.pop() || "";
+
+          for (const rawEvent of events) {
+            const line = rawEvent
+              .split("\n")
+              .find((item) => item.startsWith("data: "));
+
+            if (!line) continue;
+
+            const data = JSON.parse(line.slice(6));
+
+            if (data.type === "text") {
+              assistantText += data.text;
+              thinking.textContent = assistantText;
+              chatLog.scrollTop = chatLog.scrollHeight;
+            }
+
+            if (data.type === "error") {
+              assistantText = data.text;
+              thinking.textContent = assistantText;
+            }
+          }
+
+          if (done) break;
+        }
+
+        messages.push({
+          role: "assistant",
+          content: assistantText
+        });
+      } catch (error) {
+        thinking.textContent =
+          "The lamp flickered before I could answer. Please try again.";
+      } finally {
+        sendButton.disabled = false;
+        messageInput.disabled = false;
+        messageInput.focus();
+      }
+    }
+
+    function resetGame() {
+      clearInterval(timerInterval);
+      clearInterval(typingInterval);
+
+      stage = "lamp";
+      progress = 0;
+      rubbedDistance = 0;
+      lastX = null;
+
+      chances = TOTAL_CHANCES;
+      riddleIndex = 0;
+      challengeAccepted = false;
+
+      expiresAt = null;
+      messages = [];
+      sessionId = crypto.randomUUID();
+
+      progressFill.style.width = "0%";
+      $("riddle-form").hidden = true;
+      $("accept-button").hidden = false;
+      answerInput.value = "";
+      messageInput.value = "";
+      chatLog.innerHTML = "";
+
+      showStage("lamp");
+    }
+
+    lamp.addEventListener("pointerdown", (event) => {
+      lastX = event.clientX;
+      lamp.setPointerCapture(event.pointerId);
+    });
+
+    lamp.addEventListener("pointermove", (event) => {
+      if (stage !== "lamp" || lastX === null) return;
+
+      rubbedDistance += Math.abs(event.clientX - lastX);
+      lastX = event.clientX;
+
+      progress = Math.min(1, rubbedDistance / 520);
+
+      progressFill.style.width = `${progress * 100}%`;
+      lamp.style.setProperty("--glow", progress);
+
+      if (progress >= 1) {
+        startRiddleStage();
+      }
+    });
+
+    lamp.addEventListener("pointerup", () => {
+      lastX = null;
+    });
+
+    lamp.addEventListener("pointercancel", () => {
+      lastX = null;
+    });
+
+    lamp.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        startRiddleStage();
+      }
+    });
+
+    $("accept-button").addEventListener("click", acceptChallenge);
+    $("riddle-form").addEventListener("submit", submitRiddle);
+    $("chat-form").addEventListener("submit", sendMessage);
+    $("riddle-reset").addEventListener("click", resetGame);
+    $("chat-reset").addEventListener("click", resetGame);
+
+    for (let index = 0; index < 70; index++) {
+      const star = document.createElement("i");
+      star.style.left = `${Math.random() * 100}%`;
+      star.style.top = `${Math.random() * 100}%`;
+      star.style.animationDelay = `${Math.random() * 3}s`;
+      $("stars").appendChild(star);
+    }
+
+    showStage("lamp");
+  </script>
+</body>
+</html>
