@@ -14,37 +14,7 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-The riddle answers in the app are defined in frontend/src/pages/Home.tsx:
-const RIDDLES = [
-  {
-    question:
-      "I speak without a mouth and hear without ears. I have no body, but I come alive with wind. What am I?",
-    answers: ["echo", "an echo"],
-  },
-  {
-    question: "The more you take, the more you leave behind. What are they?",
-    answers: ["footsteps", "footstep", "steps", "footprints"],
-  },
-  {
-    question: "What has hands but cannot clap?",
-    answers: ["clock", "a clock", "watch", "a watch"],
-  },
-];
-The complete app also requires Home.tsx, index.css, and the FastAPI /api/chat endpoint for live AI responses.
 
-Publish
-
-preview
-Preview
-Dec 12 at 02:44 PM
-
-
-
-
-give the full code in one file
-Dec 12 at 02:45 PM
-
-Save this as index.html. It uses the existing /api/chat backend endpoint for AI responses and keeps chat history only in browser memory.
 <!doctype html>
 <html lang="en">
 <head>
