@@ -1,0 +1,23 @@
+{
+  "name": "lamp-genie-3d",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "3D lamp genie chat: 3 wishes, 1 hour window, server-side OpenAI proxy.",
+  "scripts": {
+    "build": "vite build",
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "three": "0.169.0"
+
+  },
+  "devDependencies": {
+    "vite": "6.4.6"
+
+
+
+
+  }
+}
